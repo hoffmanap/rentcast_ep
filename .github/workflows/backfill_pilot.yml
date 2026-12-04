@@ -1,0 +1,27 @@
+name: Backfill Pilot (manual, read-only)
+
+on:
+  workflow_dispatch: # manual only; never scheduled
+
+permissions:
+  contents: read # prints stats to the log, commits nothing
+
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: pip install requests
+
+      - name: Run pilot (2 API requests)
+        env:
+          RENTCAST_API_KEY: ${{ secrets.RENTCAST_API_KEY }}
+        run: python backfill_pilot.py
