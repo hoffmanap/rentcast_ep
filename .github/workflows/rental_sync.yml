@@ -5,17 +5,22 @@ on:
     - cron: '0 0 * * 3' # Midnight every Wednesday
   workflow_dispatch: # Allows you to trigger it manually
 
+permissions:
+  contents: write # needed to commit rent_history.csv back to the repo
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
+      # Python 3.9 has no build for the ubuntu-26.04 image that ubuntu-latest
+      # now points to, which is what broke every run from 2026-11-04 on.
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.9'
+          python-version: '3.11'
 
       - name: Install Dependencies
         run: pip install requests pandas
