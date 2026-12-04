@@ -1,0 +1,35 @@
+name: Backfill Gap (manual, one-time, 1 API request)
+
+on:
+  workflow_dispatch: # manual only; never scheduled
+
+permissions:
+  contents: write
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: pip install requests pandas
+
+      - name: Rebuild missed weeks (1 API request)
+        env:
+          RENTCAST_API_KEY: ${{ secrets.RENTCAST_API_KEY }}
+        run: python backfill_gap.py
+
+      - name: Commit and Push CSV changes
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add rent_history.csv
+          git commit -m "Rebuild missed weekly snapshots (Nov 4 - Dec 2)" || exit 0
+          git push
