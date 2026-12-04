@@ -35,5 +35,8 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add rent_history.csv
+          # rent_tracker.py also writes rent_price_history.csv; it was never
+          # being committed, so it was discarded with the runner every week.
+          if [ -f rent_price_history.csv ]; then git add rent_price_history.csv; fi
           git commit -m "Automated weekly rental update: $(date +'%Y-%m-%d')" || exit 0
           git push

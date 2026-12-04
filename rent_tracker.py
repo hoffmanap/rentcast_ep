@@ -1,6 +1,7 @@
 import requests
 import pandas as pd
 import os
+import sys
 from datetime import datetime
 
 RENT_HISTORY_PATH = "rent_history.csv"
@@ -10,16 +11,17 @@ PRICE_HISTORY_PATH = "rent_price_history.csv"
 def fetch_and_append_rentals():
     api_key = os.getenv("RENTCAST_API_KEY")
     if not api_key:
-        print("Error: RENTCAST_API_KEY not found in environment variables.")
-        return
+        print("::error::RENTCAST_API_KEY not found in environment variables.")
+        sys.exit(1)  # fail the workflow run visibly instead of exiting green
 
     url = "https://api.rentcast.io/v1/listings/rental/long-term"
     querystring = {"city": "El Paso", "state": "TX", "status": "Active", "limit": 500}
     headers = {"accept": "application/json", "X-Api-Key": api_key}
 
+    snapshot_saved = False
     try:
         print("Fetching up to 500 listings for El Paso...")
-        response = requests.get(url, headers=headers, params=querystring)
+        response = requests.get(url, headers=headers, params=querystring, timeout=60)
         response.raise_for_status()
         listings = response.json()
         capture_date = datetime.now().strftime('%Y-%m-%d')
@@ -43,6 +45,7 @@ def fetch_and_append_rentals():
         df = df[[c for c in cols if c in df.columns]]
 
         write_with_schema_check(df, RENT_HISTORY_PATH, dedupe_cols=None)
+        snapshot_saved = True
 
         # ------------------------------------------------------------------
         # 2. Price history — RentCast's own retroactive per-property history,
@@ -74,7 +77,14 @@ def fetch_and_append_rentals():
             print("No history entries returned this week")
 
     except Exception as e:
-        print(f"An error occurred during execution: {e}")
+        if not snapshot_saved:
+            # Nothing was written this week (bad key, quota, API outage...):
+            # exit non-zero so the run shows red and GitHub notifies you,
+            # rather than silently leaving a gap in rent_history.csv.
+            print(f"::error::Weekly snapshot failed: {e}")
+            sys.exit(1)
+        # Snapshot is already saved; don't throw it away over the secondary file.
+        print(f"::warning::Price-history step failed (weekly snapshot was saved): {e}")
 
 
 def write_with_schema_check(new_df, file_path, dedupe_cols=None):
